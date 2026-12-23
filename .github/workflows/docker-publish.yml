@@ -67,6 +67,11 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
 
+      - name: Audit dependencies
+        # The browser bundle is built from this lockfile, so a vulnerable
+        # package here ends up in the javascript that the television runs.
+        run: npm audit --audit-level=critical
+
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@v5
