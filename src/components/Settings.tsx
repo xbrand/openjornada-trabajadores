@@ -5,6 +5,7 @@ import { getWorkerLanguagePref, applyProfileLanguage, applyExplicitChoice, type 
 import { isSupportedLocale, type SupportedLocale } from "../i18n/config";
 import { activeLocale } from "../i18n";
 import { isSessionLanguageLocked } from "../i18n/sessionLanguage";
+import { useKiosk } from "../contexts/KioskContext";
 
 interface SettingsProps {
   email: string;
@@ -18,6 +19,7 @@ type LanguageChoice = SupportedLocale | typeof AUTO_CHOICE;
 
 const Settings: React.FC<SettingsProps> = ({ email, password, onBack }) => {
   const { t } = useTranslation();
+  const { isKiosk } = useKiosk();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -38,6 +40,9 @@ const Settings: React.FC<SettingsProps> = ({ email, password, onBack }) => {
   const [langSaving, setLangSaving] = useState(false);
   const [langSuccess, setLangSuccess] = useState(false);
   const [langError, setLangError] = useState<string | null>(null);
+  const [pinLoading, setPinLoading] = useState(false);
+  const [generatedPin, setGeneratedPin] = useState<string | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
 
   useEffect(() => {
     // Lee el perfil para saber si hay preferencia explícita (`language`) y el
@@ -169,6 +174,21 @@ const Settings: React.FC<SettingsProps> = ({ email, password, onBack }) => {
       );
     } finally {
       setLangSaving(false);
+    }
+  };
+
+  const handleRegeneratePin = async () => {
+    if (isKiosk) return;
+    setPinLoading(true);
+    setPinError(null);
+    setGeneratedPin(null);
+    try {
+      const result = await apiService.regenerateWorkerPin(email, password);
+      setGeneratedPin(result.pin);
+    } catch (err) {
+      setPinError(err instanceof Error ? err.message : t("settings.pin.error"));
+    } finally {
+      setPinLoading(false);
     }
   };
 
@@ -323,6 +343,24 @@ const Settings: React.FC<SettingsProps> = ({ email, password, onBack }) => {
               </div>
             )}
           </form>
+
+          {!isKiosk && (
+            <section className="border-b border-gray-200 py-6" aria-labelledby="pin-title">
+              <h4 id="pin-title" className="text-base font-semibold text-gray-900">
+                {t("settings.pin.title")}
+              </h4>
+              <p className="mt-1 text-sm text-gray-600">{t("settings.pin.description")}</p>
+              {pinError && <p className="mt-3 text-sm text-red-700" role="alert">{pinError}</p>}
+              <button
+                type="button"
+                onClick={handleRegeneratePin}
+                disabled={pinLoading}
+                className="mt-4 rounded-lg border border-blue-600 px-4 py-2 font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+              >
+                {pinLoading ? t("common.processing") : t("settings.pin.regenerate")}
+              </button>
+            </section>
+          )}
 
           {/* Change Password Form */}
           <div>
@@ -504,6 +542,31 @@ const Settings: React.FC<SettingsProps> = ({ email, password, onBack }) => {
           </div>
         </div>
       </div>
+      {generatedPin && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="generated-pin-title"
+        >
+          <div className="w-full max-w-sm rounded-xl bg-white p-6 text-center shadow-xl">
+            <h4 id="generated-pin-title" className="text-lg font-semibold text-gray-900">
+              {t("settings.pin.title")}
+            </h4>
+            <p className="mt-2 text-sm text-gray-600">{t("settings.pin.description")}</p>
+            <p className="mt-4 rounded-lg bg-green-50 p-3 font-mono text-2xl font-bold tracking-widest text-green-800" role="status">
+              {generatedPin}
+            </p>
+            <button
+              type="button"
+              onClick={() => setGeneratedPin(null)}
+              className="mt-5 w-full rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700"
+            >
+              {t("common.cancel")}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

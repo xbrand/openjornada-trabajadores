@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import apiService from "../services/api";
 import { TimeRecordResponse, Company, PauseType, WorkerCurrentStatus } from "../types";
 import { formatToLocalTime } from "../utils/dateFormatters";
+import { useKiosk } from "../contexts/KioskContext";
 
 interface CreateTimeRecordProps {
   credentials: {
@@ -10,13 +11,22 @@ interface CreateTimeRecordProps {
     password: string;
   };
   onBack: () => void;
+  isKiosk?: boolean;
+  onRecordCreated?: () => void;
+  showContinue?: boolean;
+  onContinue?: () => void;
 }
 
 const CreateTimeRecord: React.FC<CreateTimeRecordProps> = ({
   credentials,
   onBack,
+  isKiosk = false,
+  onRecordCreated,
+  showContinue = false,
+  onContinue,
 }) => {
   const { t } = useTranslation();
+  const { isOnline } = useKiosk();
   const [loading, setLoading] = useState(false);
   const [loadingCompanies, setLoadingCompanies] = useState(true);
   const [loadingStatus, setLoadingStatus] = useState(false);
@@ -147,6 +157,7 @@ const CreateTimeRecord: React.FC<CreateTimeRecordProps> = ({
       });
       setSuccess(response);
       setShowPauseSelection(false);
+      onRecordCreated?.();
 
       // Reload status after successful action
       await loadCurrentStatus();
@@ -243,7 +254,7 @@ const CreateTimeRecord: React.FC<CreateTimeRecordProps> = ({
           </p>
           <button
             onClick={handleEntry}
-            disabled={loading}
+            disabled={loading || (isKiosk && !isOnline)}
             className="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-lg focus:outline-none focus:shadow-outline disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
           >
             <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -281,7 +292,7 @@ const CreateTimeRecord: React.FC<CreateTimeRecordProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <button
                 onClick={handleStartPauseSelection}
-                disabled={loading || pauseTypes.length === 0}
+                disabled={loading || pauseTypes.length === 0 || (isKiosk && !isOnline)}
                 className="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-lg focus:outline-none focus:shadow-outline disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
               >
                 <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -291,7 +302,7 @@ const CreateTimeRecord: React.FC<CreateTimeRecordProps> = ({
               </button>
               <button
                 onClick={handleExit}
-                disabled={loading}
+                disabled={loading || (isKiosk && !isOnline)}
                 className="bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-4 rounded-lg focus:outline-none focus:shadow-outline disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
               >
                 <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -318,7 +329,7 @@ const CreateTimeRecord: React.FC<CreateTimeRecordProps> = ({
                 value={selectedPauseTypeId}
                 onChange={handleSelectPauseType}
                 className="w-full px-4 py-2 border border-orange-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white"
-                disabled={loading}
+                disabled={loading || (isKiosk && !isOnline)}
               >
                 {pauseTypes.map((pauseType) => (
                   <option key={pauseType.id} value={pauseType.id}>
@@ -335,7 +346,7 @@ const CreateTimeRecord: React.FC<CreateTimeRecordProps> = ({
 
               <button
                 onClick={handlePauseStart}
-                disabled={loading}
+                disabled={loading || (isKiosk && !isOnline)}
                 className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-6 rounded-lg focus:outline-none focus:shadow-outline disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {loading ? t("common.processing") : t("timeRecord.confirmPause")}
@@ -386,7 +397,7 @@ const CreateTimeRecord: React.FC<CreateTimeRecordProps> = ({
 
           <button
             onClick={handlePauseEnd}
-            disabled={loading}
+            disabled={loading || (isKiosk && !isOnline)}
             className="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-lg focus:outline-none focus:shadow-outline disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
           >
             <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -446,7 +457,7 @@ const CreateTimeRecord: React.FC<CreateTimeRecordProps> = ({
 
         {!loadingCompanies && companies.length > 0 && (
           <>
-            <div className="mb-6">
+            {!isKiosk && <div className="mb-6">
               <label
                 htmlFor="company"
                 className="block text-sm font-medium text-gray-700 mb-2"
@@ -466,7 +477,7 @@ const CreateTimeRecord: React.FC<CreateTimeRecordProps> = ({
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
 
             {error && (
               <div
@@ -506,6 +517,16 @@ const CreateTimeRecord: React.FC<CreateTimeRecordProps> = ({
                   )}
                 </div>
               </div>
+            )}
+
+            {isKiosk && showContinue && (
+              <button
+                type="button"
+                onClick={onContinue}
+                className="mb-4 w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700"
+              >
+                {t("kiosk.continue")}
+              </button>
             )}
 
             {renderActionButtons()}

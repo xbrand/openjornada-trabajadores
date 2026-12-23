@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import CreateTimeRecord from "./CreateTimeRecord";
 import CreateIncident from "./CreateIncident";
@@ -14,16 +14,15 @@ import InAppLanguageSelector from "./InAppLanguageSelector";
 import PrivacyModal from "./PrivacyModal";
 import Footer from "./Footer";
 import apiService from "../services/api";
-import { Company } from "../types";
+import { Company, UserData } from "../types";
+import { KioskProvider } from "../contexts/KioskContext";
+import { getWorkerCredentials } from "../services/workerCredentials";
+import { createKioskTimers } from "../services/kioskTimers";
 
 interface DashboardProps {
-  userData: {
-    workerName: string;
-    email: string;
-    password: string;
-  };
+  userData: UserData;
   appName: string;
-  onLogout: () => void;
+  onLogout: () => void | Promise<void>;
 }
 
 type View = "menu" | "time-record" | "incident" | "change-request" | "my-change-requests" | "monthly-report" | "monthly-signature" | "absences" | "shift-plan" | "settings" | "help";
@@ -35,8 +34,21 @@ const MENU_BUTTON_CLASS =
 
 const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) => {
   const { t } = useTranslation();
-  const [currentView, setCurrentView] = useState<View>("menu");
+  const isKiosk = userData.mode === "kiosk";
+  const credentials = getWorkerCredentials(userData);
+  const [isOnline, setIsOnline] = useState(
+    () => typeof navigator === "undefined" || navigator.onLine,
+  );
+  const [currentView, setCurrentView] = useState<View>(
+    isKiosk ? "time-record" : "menu",
+  );
+  // On a shared kiosk each worker must see the notice, so acceptance is per worker there.
+  const privacyKey = isKiosk
+    ? `${PRIVACY_ACCEPTED_KEY}:${userData.workerId}`
+    : PRIVACY_ACCEPTED_KEY;
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showRecordContinue, setShowRecordContinue] = useState(false);
+  const kioskTimers = useRef<ReturnType<typeof createKioskTimers> | null>(null);
   // Empresas del trabajador con el módulo de ausencias activo (gating opt-in, tarea 6.7).
   const [absenceCompanies, setAbsenceCompanies] = useState<Company[]>([]);
   // Ídem para «Mis turnos» (shift_planning_enabled).
@@ -44,22 +56,71 @@ const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) =>
 
   useEffect(() => {
     // Check if user has already accepted the privacy notice
-    const privacyAccepted = localStorage.getItem(PRIVACY_ACCEPTED_KEY);
+    const privacyAccepted = localStorage.getItem(privacyKey);
     if (!privacyAccepted) {
       setShowPrivacyModal(true);
     }
+  }, [privacyKey]);
+
+  useEffect(() => {
+    const updateOnline = () => setIsOnline(navigator.onLine);
+    window.addEventListener("online", updateOnline);
+    window.addEventListener("offline", updateOnline);
+    return () => {
+      window.removeEventListener("online", updateOnline);
+      window.removeEventListener("offline", updateOnline);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!isKiosk) return;
+    const timers = createKioskTimers(
+      () => void onLogout(),
+      () => {
+        setShowRecordContinue(false);
+        void onLogout();
+      },
+    );
+    kioskTimers.current = timers;
+    const activityEvents = ["pointerdown", "keydown", "touchstart"] as const;
+    activityEvents.forEach((event) =>
+      window.addEventListener(event, timers.resetIdle, { passive: true }),
+    );
+    timers.resetIdle();
+    return () => {
+      timers.clear();
+      kioskTimers.current = null;
+      activityEvents.forEach((event) =>
+        window.removeEventListener(event, timers.resetIdle),
+      );
+    };
+  }, [isKiosk, onLogout]);
+
+  const handleKioskRecordCreated = () => {
+    if (!isKiosk) return;
+    setShowRecordContinue(true);
+    kioskTimers.current?.startRecordTimeout();
+  };
+
+  const handleContinueKiosk = () => {
+    kioskTimers.current?.continueAfterRecord();
+    setShowRecordContinue(false);
+  };
 
   useEffect(() => {
     // Determina el gating de la sección de ausencias: solo se muestra si al
     // menos una empresa del trabajador tiene `absence_management_enabled`.
     let active = true;
     apiService
-      .getWorkerCompanies(userData.email, userData.password)
+      .getWorkerCompanies(credentials.email, credentials.password)
       .then((companies) => {
         if (active) {
-          setAbsenceCompanies(companies.filter((c) => c.absence_management_enabled));
-          setShiftPlanCompanies(companies.filter((c) => c.shift_planning_enabled));
+          const visibleCompanies =
+            userData.mode === "kiosk"
+              ? companies.filter((company) => company.id === userData.companyId)
+              : companies;
+          setAbsenceCompanies(visibleCompanies.filter((c) => c.absence_management_enabled));
+          setShiftPlanCompanies(visibleCompanies.filter((c) => c.shift_planning_enabled));
         }
       })
       .catch(() => {
@@ -68,10 +129,10 @@ const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) =>
     return () => {
       active = false;
     };
-  }, [userData.email, userData.password]);
+  }, [credentials.email, credentials.password, userData]);
 
   const handleAcceptPrivacy = () => {
-    localStorage.setItem(PRIVACY_ACCEPTED_KEY, new Date().toISOString());
+    localStorage.setItem(privacyKey, new Date().toISOString());
     setShowPrivacyModal(false);
   };
 
@@ -96,32 +157,36 @@ const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) =>
       case "time-record":
         return (
           <CreateTimeRecord
-            credentials={{ email: userData.email, password: userData.password }}
+            credentials={credentials}
             onBack={handleBackToMenu}
+            isKiosk={isKiosk}
+            onRecordCreated={handleKioskRecordCreated}
+            showContinue={showRecordContinue}
+            onContinue={handleContinueKiosk}
           />
         );
       case "incident":
         return (
           <CreateIncident
             onBack={handleBackToMenu}
-            userEmail={userData.email}
-            userPassword={userData.password}
+            userEmail={credentials.email}
+            userPassword={credentials.password}
           />
         );
       case "change-request":
         return (
           <CreateChangeRequest
             onBack={handleBackToMenu}
-            userEmail={userData.email}
-            userPassword={userData.password}
+            userEmail={credentials.email}
+            userPassword={credentials.password}
           />
         );
       case "my-change-requests":
         return (
           <MyChangeRequests
             onBack={handleBackToMenu}
-            userEmail={userData.email}
-            userPassword={userData.password}
+            userEmail={credentials.email}
+            userPassword={credentials.password}
             onNewRequest={handleGoChangeRequest}
           />
         );
@@ -129,24 +194,24 @@ const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) =>
         return (
           <MonthlyReport
             onBack={handleBackToMenu}
-            userEmail={userData.email}
-            userPassword={userData.password}
+            userEmail={credentials.email}
+            userPassword={credentials.password}
           />
         );
       case "monthly-signature":
         return (
           <MonthlySignature
             onBack={handleBackToMenu}
-            userEmail={userData.email}
-            userPassword={userData.password}
+            userEmail={credentials.email}
+            userPassword={credentials.password}
           />
         );
       case "absences":
         return (
           <AbsencesSection
             onBack={handleBackToMenu}
-            userEmail={userData.email}
-            userPassword={userData.password}
+            userEmail={credentials.email}
+            userPassword={credentials.password}
             companies={absenceCompanies}
           />
         );
@@ -154,16 +219,16 @@ const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) =>
         return (
           <MyShiftPlan
             onBack={handleBackToMenu}
-            userEmail={userData.email}
-            userPassword={userData.password}
+            userEmail={credentials.email}
+            userPassword={credentials.password}
             companies={shiftPlanCompanies}
           />
         );
       case "settings":
         return (
           <Settings
-            email={userData.email}
-            password={userData.password}
+            email={credentials.email}
+            password={credentials.password}
             onBack={handleBackToMenu}
           />
         );
@@ -316,7 +381,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) =>
               </button>
             )}
 
-            <button onClick={handleGoSettings} className={MENU_BUTTON_CLASS}>
+            {!isKiosk && <button onClick={handleGoSettings} className={MENU_BUTTON_CLASS}>
               <svg
                 className="w-5 h-5 mr-3 text-blue-500"
                 fill="none"
@@ -337,7 +402,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) =>
                 />
               </svg>
               {t("dashboard.menu.settings")}
-            </button>
+            </button>}
 
             <button onClick={handleGoHelp} className={MENU_BUTTON_CLASS}>
               <svg
@@ -361,6 +426,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) =>
   };
 
   return (
+    <KioskProvider value={{ isKiosk, isOnline }}>
     <div className="min-h-screen bg-[#f5f5f5] p-4">
       <PrivacyModal
         isOpen={showPrivacyModal}
@@ -372,7 +438,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) =>
         {/* Chrome global: todas las vistas autenticadas se renderizan dentro de
             Dashboard, así que el selector de idioma va aquí una sola vez. */}
         <div className="flex items-center justify-end gap-4 mb-4">
-          <InAppLanguageSelector />
+          {!isKiosk && <InAppLanguageSelector />}
           <button
             onClick={onLogout}
             className="flex items-center text-gray-600 hover:text-gray-900 font-medium transition-colors"
@@ -390,9 +456,15 @@ const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) =>
                 d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
               />
             </svg>
-            {t("dashboard.logout")}
+            {isKiosk ? t("kiosk.logout") : t("dashboard.logout")}
           </button>
         </div>
+
+        {isKiosk && !isOnline && (
+          <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-center text-sm text-amber-900" role="status">
+            {t("kiosk.offline")}
+          </div>
+        )}
 
         <div className="bg-white border border-gray-200 rounded-lg shadow-sm">
           <div className="space-y-3 pb-6 pt-6 px-6 border-b border-gray-200">
@@ -401,15 +473,27 @@ const Dashboard: React.FC<DashboardProps> = ({ userData, appName, onLogout }) =>
             </h1>
             <div className="text-center space-y-1">
               <p className="text-base font-medium text-gray-700">{appName}</p>
-              <p className="text-sm text-gray-600">{userData.workerName}</p>
+              {userData.mode === "kiosk" && (
+                <p className="text-sm text-gray-600">{userData.company.name}</p>
+              )}
+              <p className="text-sm text-gray-600">
+                {isKiosk
+                  ? t("kiosk.greeting", { name: userData.workerName })
+                  : userData.workerName}
+              </p>
             </div>
           </div>
-          <div className="p-6">{renderContent()}</div>
+          <div className="p-6">
+            <fieldset disabled={isKiosk && !isOnline} className="contents">
+              {renderContent()}
+            </fieldset>
+          </div>
         </div>
 
-        <Footer onShowPrivacy={handleShowPrivacy} />
+      <Footer onShowPrivacy={handleShowPrivacy} />
       </div>
     </div>
+    </KioskProvider>
   );
 };
 

@@ -57,6 +57,42 @@ export interface TokenResponse {
   token_type: string;
 }
 
+export type UserData =
+  | { mode: "personal"; email: string; password: string; workerName: string }
+  | {
+      mode: "kiosk";
+      sessionToken: string;
+      workerId: string;
+      workerName: string;
+      companyId: string;
+      company: Pick<Company, "id" | "name"> & Partial<Company>;
+    };
+
+export interface KioskDevice {
+  device_name: string;
+  company_id: string;
+  company_name: string;
+  status: "pending_activation" | "active" | "revoked";
+}
+
+export interface KioskActivationResponse {
+  device_token: string;
+  device_name: string;
+  company_id: string;
+  company_name: string;
+}
+
+export interface KioskLoginResponse {
+  session_token: string;
+  worker_id: string;
+  worker_display_name: string;
+  company: Pick<Company, "id" | "name"> & Partial<Company>;
+}
+
+export interface WorkerPinResponse {
+  pin: string;
+}
+
 export interface IncidentCredentials {
   email: string;
   password: string;
@@ -251,6 +287,7 @@ export interface MonthlySignatureRequest {
   company_id: string;
   year: number;
   month: number;
+  pin?: string;
 }
 
 export interface MonthlySignatureResponse {

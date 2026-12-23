@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import apiService from "../services/api";
 import { Company, MyShiftPlanResponse } from "../types";
 import { addDays, isOvernight, weekDays, weekStart } from "../utils/shiftPlan";
+import { useKiosk } from "../contexts/KioskContext";
 
 interface MyShiftPlanProps {
   onBack: () => void;
@@ -21,6 +22,7 @@ const MyShiftPlan: React.FC<MyShiftPlanProps> = ({
   companies,
 }) => {
   const { t, i18n } = useTranslation();
+  const { isKiosk } = useKiosk();
   const [companyId, setCompanyId] = useState(companies[0]?.id ?? "");
   const [start, setStart] = useState(() => weekStart(new Date()));
   const [plan, setPlan] = useState<MyShiftPlanResponse | null>(null);
@@ -73,7 +75,7 @@ const MyShiftPlan: React.FC<MyShiftPlanProps> = ({
 
       <h3 className="text-lg font-semibold text-gray-900">{t("shiftPlan.title")}</h3>
 
-      {companies.length > 1 && (
+      {!isKiosk && companies.length > 1 && (
         <div>
           <label htmlFor="shift-plan-company" className="block text-sm font-medium text-gray-700 mb-2">
             {t("common.company")}

@@ -3,6 +3,7 @@ import { config } from "../config";
 import i18n from "../i18n";
 import { emitSubscriptionBlocked } from "./errors";
 import { getApiErrorMessage } from "./errorMessages";
+import { kioskRequestBody } from "./kioskRequestBody";
 import {
   TimeRecordCredentials,
   TimeRecordResponse,
@@ -36,6 +37,10 @@ import {
   WorkerProfileResponse,
   WorkerLanguageResponse,
   MyShiftPlanResponse,
+  KioskActivationResponse,
+  KioskDevice,
+  KioskLoginResponse,
+  WorkerPinResponse,
 } from "../types";
 
 const API_URL = config.apiUrl;
@@ -45,6 +50,9 @@ const API_PASSWORD = config.apiPassword;
 class ApiService {
   private token: string | null = null;
   private authenticationFailed: boolean = false;
+  private kioskDeviceToken: string | null = this.readKioskDeviceToken();
+  private kioskSessionToken: string | null = null;
+  private kioskCompanyId: string | null = null;
 
   constructor() {
     this.setupInterceptors();
@@ -56,6 +64,26 @@ class ApiService {
         if (this.token && config.headers) {
           config.headers.Authorization = `Bearer ${this.token}`;
         }
+        const isKioskEndpoint = config.url?.includes("/api/kiosk/");
+        const isKioskActivation = config.url?.includes("/api/kiosk/activate");
+        if (
+          this.kioskDeviceToken &&
+          config.headers &&
+          (isKioskEndpoint || this.kioskSessionToken) &&
+          !isKioskActivation
+        ) {
+          config.headers["X-Kiosk-Device-Token"] = this.kioskDeviceToken;
+        }
+        if (this.kioskSessionToken && config.headers) {
+          config.headers["X-Worker-Session"] = this.kioskSessionToken;
+          config.data = this.withKioskCredentials(config.data);
+          if (config.params && this.kioskCompanyId) {
+            config.params = {
+              ...config.params,
+              company_id: this.kioskCompanyId,
+            };
+          }
+        }
         return config;
       },
       (error) => Promise.reject(error),
@@ -66,6 +94,19 @@ class ApiService {
       (response) => response,
       async (error) => {
         const originalRequest = error.config;
+        const errorCode = error.response?.data?.detail?.error_code;
+        if (errorCode === "kiosk.device_revoked") {
+          this.clearKioskDeviceToken();
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new Event("kiosk-device-revoked"));
+          }
+        }
+        if (errorCode === "kiosk.session_expired") {
+          this.clearKioskSession();
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new Event("kiosk-session-expired"));
+          }
+        }
 
         // Don't retry if:
         // 1. This is already a retry
@@ -73,6 +114,7 @@ class ApiService {
         // 3. We've already failed to authenticate
         if (
           error.response?.status === 401 &&
+          !String(errorCode ?? "").startsWith("kiosk.") &&
           !originalRequest._retry &&
           !originalRequest.url?.includes("/api/token") &&
           !this.authenticationFailed
@@ -102,6 +144,139 @@ class ApiService {
         return Promise.reject(error);
       },
     );
+  }
+
+  private readKioskDeviceToken(): string | null {
+    try {
+      return typeof localStorage === "undefined"
+        ? null
+        : localStorage.getItem("kiosk_device_token");
+    } catch {
+      return null;
+    }
+  }
+
+  private withKioskCredentials(data: unknown): unknown {
+    return this.kioskCompanyId
+      ? kioskRequestBody(data, this.kioskCompanyId)
+      : data;
+  }
+
+  setKioskDeviceToken(token: string): void {
+    this.kioskDeviceToken = token;
+    try {
+      localStorage.setItem("kiosk_device_token", token);
+    } catch {
+      // The current page can still use kiosk mode when storage is unavailable.
+    }
+  }
+
+  clearKioskDeviceToken(): void {
+    this.kioskDeviceToken = null;
+    this.kioskSessionToken = null;
+    this.kioskCompanyId = null;
+    try {
+      localStorage.removeItem("kiosk_device_token");
+    } catch {
+      // Ignore unavailable browser storage.
+    }
+  }
+
+  setKioskSession(token: string, companyId: string): void {
+    this.kioskSessionToken = token;
+    this.kioskCompanyId = companyId;
+  }
+
+  clearKioskSession(): void {
+    this.kioskSessionToken = null;
+    this.kioskCompanyId = null;
+  }
+
+  hasKioskDeviceToken(): boolean {
+    return Boolean(this.kioskDeviceToken || this.readKioskDeviceToken());
+  }
+
+  async activateKiosk(activation_code: string): Promise<KioskActivationResponse> {
+    if (!this.token) await this.authenticate();
+    try {
+      const response = await axios.post<KioskActivationResponse>(
+        `${API_URL}/api/kiosk/activate`,
+        { activation_code },
+      );
+      this.setKioskDeviceToken(response.data.device_token);
+      return response.data;
+    } catch (error) {
+      throw this.apiError(error);
+    }
+  }
+
+  async getKioskDevice(): Promise<KioskDevice> {
+    if (!this.token) await this.authenticate();
+    try {
+      const response = await axios.get<KioskDevice>(`${API_URL}/api/kiosk/me`);
+      return response.data;
+    } catch (error) {
+      throw this.apiError(error);
+    }
+  }
+
+  async loginKiosk(pin: string): Promise<KioskLoginResponse> {
+    if (!this.token) await this.authenticate();
+    try {
+      const response = await axios.post<KioskLoginResponse>(
+        `${API_URL}/api/kiosk/login`,
+        { pin },
+      );
+      this.setKioskSession(response.data.session_token, response.data.company.id);
+      return response.data;
+    } catch (error) {
+      const apiError = this.apiError(error) as Error & {
+        retryAfterSeconds?: number;
+      };
+      if (axios.isAxiosError(error)) {
+        const detail = error.response?.data?.detail;
+        const retryAfter =
+          typeof detail === "object" && detail !== null
+            ? Number(
+                detail.retry_after_seconds ??
+                  detail.retry_after ??
+                  detail.lockout_seconds ??
+                  detail.remaining_seconds,
+              )
+            : Number(error.response?.headers["retry-after"]);
+        if (Number.isFinite(retryAfter) && retryAfter > 0) {
+          apiError.retryAfterSeconds = retryAfter;
+        }
+      }
+      throw apiError;
+    }
+  }
+
+  async logoutKiosk(): Promise<void> {
+    if (!this.token) await this.authenticate();
+    try {
+      await axios.post(`${API_URL}/api/kiosk/logout`);
+    } catch (error) {
+      throw this.apiError(error);
+    } finally {
+      this.clearKioskSession();
+    }
+  }
+
+  async regenerateWorkerPin(
+    email: string,
+    password: string,
+  ): Promise<WorkerPinResponse> {
+    if (!this.token) await this.authenticate();
+    try {
+      const response = await axios.post<WorkerPinResponse>(
+        `${API_URL}/api/workers/pin/regenerate`,
+        { email, password },
+      );
+      return response.data;
+    } catch (error) {
+      throw this.apiError(error);
+    }
   }
 
   async authenticate(): Promise<void> {

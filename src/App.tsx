@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useNavigate, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { config } from './config';
 import Login from './components/Login';
@@ -11,12 +11,8 @@ import apiService from './services/api';
 import { applyProfileLanguage } from './i18n/language';
 import { unlockSessionLanguage } from './i18n/sessionLanguage';
 import { onSubscriptionBlocked } from './services/errors';
-
-interface UserData {
-  email: string;
-  password: string;
-  workerName: string;
-}
+import KioskPage from './components/KioskPage';
+import type { KioskLoginResponse, UserData } from './types';
 
 function MainApp() {
   const appName = config.appName;
@@ -37,8 +33,30 @@ function MainApp() {
     return onSubscriptionBlocked(() => setSubscriptionBlocked(true));
   }, []);
 
+  useEffect(() => {
+    const handleRevokedDevice = () => {
+      if (user?.mode === 'kiosk') {
+        setUser(null);
+        navigate('/kiosk');
+      }
+    };
+    const handleExpiredSession = () => {
+      if (user?.mode === 'kiosk') {
+        setUser(null);
+        navigate('/kiosk');
+      }
+    };
+    window.addEventListener('kiosk-device-revoked', handleRevokedDevice);
+    window.addEventListener('kiosk-session-expired', handleExpiredSession);
+    return () => {
+      window.removeEventListener('kiosk-device-revoked', handleRevokedDevice);
+      window.removeEventListener('kiosk-session-expired', handleExpiredSession);
+    };
+  }, [navigate, user]);
+
   const handleLogin = (email: string, password: string, workerName: string) => {
-    setUser({ email, password, workerName });
+    apiService.clearKioskSession();
+    setUser({ mode: 'personal', email, password, workerName });
     navigate('/');
 
     // Inicialización del idioma tras login (tarea 8.2): cadena
@@ -55,17 +73,39 @@ function MainApp() {
     })();
   };
 
-  const handleLogout = () => {
+  const handleKioskLogin = (session: KioskLoginResponse) => {
+    setUser({
+      mode: 'kiosk',
+      sessionToken: session.session_token,
+      workerId: session.worker_id,
+      workerName: session.worker_display_name,
+      companyId: session.company.id,
+      company: session.company,
+    });
+    navigate('/kiosk');
+  };
+
+  const handleLogout = async () => {
+    const wasKiosk = user?.mode === 'kiosk';
+    if (wasKiosk) {
+      try {
+        await apiService.logoutKiosk();
+      } catch {
+        apiService.clearKioskSession();
+      }
+    }
     // Only the session language lock is cleared; the device hint stays so a
     // fresh cold start keeps the same semantics (login selector behaviour).
     unlockSessionLanguage();
     setUser(null);
-    navigate('/');
+    navigate(wasKiosk ? '/kiosk' : '/');
   };
 
   const handleForgotPassword = () => {
     navigate('/forgot-password');
   };
+
+  const handleGoKiosk = () => navigate('/kiosk');
 
   const handleBackToLogin = () => {
     navigate('/');
@@ -80,7 +120,9 @@ function MainApp() {
       <Route
         path="/"
         element={
-          user ? (
+          user?.mode === 'kiosk' ? (
+            <Navigate to="/kiosk" replace />
+          ) : user ? (
             <Dashboard
               userData={user}
               appName={appName}
@@ -90,6 +132,7 @@ function MainApp() {
             <Login
               onLogin={handleLogin}
               onForgotPassword={handleForgotPassword}
+              onGoKiosk={handleGoKiosk}
               appName={appName}
               appLogo={appLogo}
             />
@@ -97,18 +140,41 @@ function MainApp() {
         }
       />
       <Route
+        path="/kiosk"
+        element={
+          user?.mode === 'kiosk' ? (
+            <Dashboard
+              userData={user}
+              appName={appName}
+              onLogout={handleLogout}
+            />
+          ) : (
+            <KioskPage
+              appName={appName}
+              appLogo={appLogo}
+              onLogin={handleKioskLogin}
+            />
+          )
+        }
+      />
+      <Route
         path="/forgot-password"
         element={
-          <ForgotPassword
-            onBack={handleBackToLogin}
-            appName={appName}
-            appLogo={appLogo}
-          />
+          user?.mode === 'kiosk' ? <Navigate to="/kiosk" replace /> :
+            <ForgotPassword
+              onBack={handleBackToLogin}
+              appName={appName}
+              appLogo={appLogo}
+            />
         }
       />
       <Route
         path="/reset-password/:token"
-        element={<ResetPassword appName={appName} appLogo={appLogo} />}
+        element={
+          user?.mode === 'kiosk'
+            ? <Navigate to="/kiosk" replace />
+            : <ResetPassword appName={appName} appLogo={appLogo} />
+        }
       />
     </Routes>
   );

@@ -1,16 +1,18 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { authService } from "../services/auth";
+import apiService from "../services/api";
 import LoginLanguageSelector from "./LoginLanguageSelector";
 
 interface LoginProps {
   onLogin: (email: string, password: string, workerName: string) => void;
   onForgotPassword: () => void;
+  onGoKiosk: () => void;
   appName: string;
   appLogo?: string;
 }
 
-const Login: React.FC<LoginProps> = ({ onLogin, onForgotPassword, appName, appLogo }) => {
+const Login: React.FC<LoginProps> = ({ onLogin, onForgotPassword, onGoKiosk, appName, appLogo }) => {
   const { t } = useTranslation();
   const [formData, setFormData] = useState({
     email: "",
@@ -149,6 +151,17 @@ const Login: React.FC<LoginProps> = ({ onLogin, onForgotPassword, appName, appLo
               {t("login.forgotPassword")}
             </button>
           </div>
+          {apiService.hasKioskDeviceToken() && (
+            <div className="text-center mt-3">
+              <button
+                type="button"
+                onClick={onGoKiosk}
+                className="text-sm font-medium text-blue-700 hover:text-blue-900"
+              >
+                {t("kiosk.goToKiosk")}
+              </button>
+            </div>
+          )}
         </form>
       </div>
     </div>

@@ -42,6 +42,14 @@ npm run lint
 - **Development**: http://localhost:5173
 - **Production**: Configure according to your deployment
 
+### Kiosk tablet setup
+
+Activate the device in the admin panel, then open this app's `/kiosk` route on
+the tablet (for example, `/trabajadores/kiosk` when that base path is configured).
+Use the tenant's usual HTTPS URL; worker sessions close automatically after
+inactivity. Install the PWA from the browser and, if needed, use Guided Access
+(iPad) or screen pinning (Android) to keep the tablet on this screen.
+
 ## 📦 Project Structure
 
 ```

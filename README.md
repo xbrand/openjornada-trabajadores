@@ -42,6 +42,15 @@ npm run lint
 - **Desarrollo**: http://localhost:5173
 - **Producción**: Configurar según tu deployment
 
+### Instalación de la tablet quiosco
+
+Activa el dispositivo desde el panel de administración y abre en la tablet la ruta
+`/kiosk` de esta misma aplicación (por ejemplo, `/trabajadores/kiosk` si se usa
+ese prefijo). Usa la URL HTTPS habitual del tenant; la sesión del trabajador se
+cierra automáticamente tras la inactividad. Instala la PWA desde el navegador y,
+si necesitas mantener la tablet en esta pantalla, activa Acceso Guiado (iPad) o
+Fijar pantalla (Android).
+
 ## 📦 Estructura del Proyecto
 
 ```

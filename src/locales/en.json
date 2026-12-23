@@ -30,6 +30,30 @@
     "forgotPassword": "Forgot your password?",
     "unexpectedError": "Unexpected error while signing in"
   },
+  "kiosk": {
+    "title": "Work time kiosk",
+    "greeting": "Hello, {{name}}",
+    "goToKiosk": "Go to kiosk",
+    "activateTitle": "Activate this kiosk",
+    "activationCode": "Activation code",
+    "activationPlaceholder": "8-character code",
+    "activate": "Activate kiosk",
+    "activationError": "Could not activate this kiosk.",
+    "deviceRevoked": "This kiosk has been revoked. Ask your administrator for a new activation code.",
+    "deviceUnavailable": "This kiosk could not be verified. Activate it again.",
+    "enterPin": "Enter your 6-digit PIN",
+    "pinEntry": "PIN entry",
+    "pinError": "The PIN could not be verified.",
+    "retryCountdown": "Too many attempts. Try again in {{seconds}} seconds.",
+    "clearPin": "Clear PIN",
+    "deletePinDigit": "Delete last digit",
+    "clear": "Clear",
+    "personalLogin": "Sign in with email and password",
+    "offline": "No internet connection. Clocking actions are unavailable.",
+    "logout": "Exit kiosk",
+    "continue": "Continue using kiosk",
+    "signaturePin": "Re-enter your 6-digit PIN to sign"
+  },
   "forgotPassword": {
     "title": "Forgot your password?",
     "subtitle": "Enter your email and we'll send you instructions to recover your account",
@@ -391,6 +415,14 @@
       "success": "Language updated successfully.",
       "error": "Error saving the language. Please try again.",
       "sessionNote": "The header selector changes the language for this session only; changes saved here are stored in your profile for all your devices."
+    },
+    "pin": {
+      "title": "Kiosk PIN",
+      "description": "Regenerate your personal 6-digit PIN for shared kiosks.",
+      "confirm": "Regenerate your kiosk PIN? Your current PIN will stop working.",
+      "regenerate": "Regenerate PIN",
+      "generated": "Your new PIN is {{pin}}. Save it now; it will not be shown again.",
+      "error": "Could not regenerate your PIN."
     }
   },
   "help": {
@@ -538,6 +570,14 @@
     },
     "settings": {
       "invalid_locale": "The selected language is not supported."
+    },
+    "kiosk": {
+      "activation_code_invalid": "This activation code is invalid or has expired.",
+      "device_revoked": "This kiosk has been revoked. Ask an administrator to activate it again.",
+      "pin_invalid": "The PIN is incorrect.",
+      "locked": "Too many incorrect PIN attempts. Please wait before trying again.",
+      "session_expired": "Your kiosk session expired. Enter your PIN again.",
+      "action_not_allowed": "This action is not available in kiosk mode."
     },
     "worker": {
       "invalid_credentials": "Incorrect worker email or password.",

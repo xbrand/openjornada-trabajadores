@@ -30,6 +30,30 @@
     "forgotPassword": "¿Olvidaste tu contraseña?",
     "unexpectedError": "Error inesperado al iniciar sesión"
   },
+  "kiosk": {
+    "title": "Quiosco de registro horario",
+    "greeting": "Hola, {{name}}",
+    "goToKiosk": "Ir al quiosco",
+    "activateTitle": "Activar este quiosco",
+    "activationCode": "Código de activación",
+    "activationPlaceholder": "Código de 8 caracteres",
+    "activate": "Activar quiosco",
+    "activationError": "No se pudo activar este quiosco.",
+    "deviceRevoked": "Este quiosco ha sido revocado. Pide un nuevo código de activación a tu administrador.",
+    "deviceUnavailable": "No se pudo verificar este quiosco. Vuelve a activarlo.",
+    "enterPin": "Introduce tu PIN de 6 dígitos",
+    "pinEntry": "Introducción del PIN",
+    "pinError": "No se pudo verificar el PIN.",
+    "retryCountdown": "Demasiados intentos. Prueba de nuevo en {{seconds}} segundos.",
+    "clearPin": "Borrar PIN",
+    "deletePinDigit": "Borrar último dígito",
+    "clear": "Borrar",
+    "personalLogin": "Iniciar sesión con email y contraseña",
+    "offline": "Sin conexión a internet. No se pueden fichar acciones.",
+    "logout": "Salir del quiosco",
+    "continue": "Continuar usando el quiosco",
+    "signaturePin": "Vuelve a introducir tu PIN de 6 dígitos para firmar"
+  },
   "forgotPassword": {
     "title": "¿Olvidaste tu contraseña?",
     "subtitle": "Ingresa tu email y te enviaremos instrucciones para recuperar tu cuenta",
@@ -391,6 +415,14 @@
       "success": "Idioma actualizado correctamente.",
       "error": "Error al guardar el idioma. Inténtalo de nuevo.",
       "sessionNote": "El selector de la cabecera cambia el idioma solo para esta sesión; los cambios guardados aquí se guardan en tu perfil para todos tus dispositivos."
+    },
+    "pin": {
+      "title": "PIN de quiosco",
+      "description": "Regenera tu PIN personal de 6 dígitos para los quioscos compartidos.",
+      "confirm": "¿Regenerar tu PIN de quiosco? El PIN actual dejará de funcionar.",
+      "regenerate": "Regenerar PIN",
+      "generated": "Tu nuevo PIN es {{pin}}. Guárdalo ahora; no volverá a mostrarse.",
+      "error": "No se pudo regenerar el PIN."
     }
   },
   "help": {
@@ -538,6 +570,14 @@
     },
     "settings": {
       "invalid_locale": "El idioma seleccionado no está soportado."
+    },
+    "kiosk": {
+      "activation_code_invalid": "El código de activación no es válido o ha caducado.",
+      "device_revoked": "Este quiosco ha sido revocado. Pide a un administrador que lo active de nuevo.",
+      "pin_invalid": "El PIN no es correcto.",
+      "locked": "Se han producido demasiados intentos fallidos. Espera antes de volver a intentarlo.",
+      "session_expired": "La sesión del quiosco ha caducado. Introduce el PIN de nuevo.",
+      "action_not_allowed": "Esta acción no está disponible en modo quiosco."
     },
     "worker": {
       "invalid_credentials": "Email o contraseña de trabajador incorrectos.",

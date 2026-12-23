@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { useKiosk } from "../contexts/KioskContext";
 import apiService from "../services/api";
 import { Company, TimeRecordResponse, ChangeRequestCreate } from "../types";
 import { formatForDatetimeLocalInput, datetimeLocalToUTC, formatToLocalTimeShort } from "../utils/dateFormatters";
@@ -16,6 +17,7 @@ const CreateChangeRequest: React.FC<CreateChangeRequestProps> = ({
   userPassword,
 }) => {
   const { t } = useTranslation();
+  const { isKiosk } = useKiosk();
   const [selectedDate, setSelectedDate] = useState("");
   const [companies, setCompanies] = useState<Company[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState("");
@@ -305,7 +307,7 @@ const CreateChangeRequest: React.FC<CreateChangeRequestProps> = ({
             </p>
           </div>
 
-          <div className="mb-6">
+          {!isKiosk && <div className="mb-6">
             <label
               htmlFor="company"
               className="block text-gray-700 text-sm font-bold mb-2"
@@ -334,7 +336,7 @@ const CreateChangeRequest: React.FC<CreateChangeRequestProps> = ({
             <p className="mt-2 text-sm text-gray-500">
               {t("changeRequests.companyHelp")}
             </p>
-          </div>
+          </div>}
 
           {selectedDate && selectedCompanyId && (
             <>

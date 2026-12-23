@@ -8,6 +8,10 @@ interface SignatureConfirmModalProps {
   monthName: string;
   year: number;
   loading: boolean;
+  requirePin?: boolean;
+  isOnline?: boolean;
+  pin?: string;
+  onPinChange?: (pin: string) => void;
 }
 
 const SignatureConfirmModal: React.FC<SignatureConfirmModalProps> = ({
@@ -17,6 +21,10 @@ const SignatureConfirmModal: React.FC<SignatureConfirmModalProps> = ({
   monthName,
   year,
   loading,
+  requirePin = false,
+  isOnline = true,
+  pin = "",
+  onPinChange,
 }) => {
   const { t } = useTranslation();
 
@@ -67,6 +75,24 @@ const SignatureConfirmModal: React.FC<SignatureConfirmModalProps> = ({
           </p>
         </div>
 
+        {requirePin && (
+          <label className="mb-6 block text-sm font-medium text-gray-700">
+            {t("kiosk.signaturePin")}
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={pin}
+              onChange={(event) =>
+                onPinChange?.(event.target.value.replace(/\D/g, "").slice(0, 6))
+              }
+              className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 text-center text-xl tracking-[0.4em]"
+              aria-label={t("kiosk.signaturePin")}
+            />
+          </label>
+        )}
+
         {/* Buttons */}
         <div className="flex space-x-3">
           <button
@@ -78,7 +104,7 @@ const SignatureConfirmModal: React.FC<SignatureConfirmModalProps> = ({
           </button>
           <button
             onClick={onConfirm}
-            disabled={loading}
+            disabled={loading || (requirePin && (!isOnline || pin.length !== 6))}
             className="flex-1 py-2.5 px-4 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
           >
             {loading ? (

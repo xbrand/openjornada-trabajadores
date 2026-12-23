@@ -4,6 +4,7 @@ import apiService from "../services/api";
 import { Company, SignatureStatusResponse, SignatureMonth } from "../types";
 import { getMonthName, formatToLocalTime } from "../utils/dateFormatters";
 import SignatureConfirmModal from "./SignatureConfirmModal";
+import { useKiosk } from "../contexts/KioskContext";
 
 interface MonthlySignatureProps {
   onBack: () => void;
@@ -17,6 +18,7 @@ const MonthlySignature: React.FC<MonthlySignatureProps> = ({
   userPassword,
 }) => {
   const { t } = useTranslation();
+  const { isKiosk, isOnline } = useKiosk();
   const [loadingCompanies, setLoadingCompanies] = useState(true);
   const [loadingStatus, setLoadingStatus] = useState(false);
   const [signing, setSigning] = useState(false);
@@ -29,6 +31,7 @@ const MonthlySignature: React.FC<MonthlySignatureProps> = ({
   const [selectedMonth, setSelectedMonth] = useState<SignatureMonth | null>(
     null
   );
+  const [pin, setPin] = useState("");
 
   // Load companies on component mount
   useEffect(() => {
@@ -106,10 +109,11 @@ const MonthlySignature: React.FC<MonthlySignatureProps> = ({
   const handleCloseModal = () => {
     setModalOpen(false);
     setSelectedMonth(null);
+    setPin("");
   };
 
   const handleConfirmSign = async () => {
-    if (!selectedMonth || !selectedCompanyId) return;
+    if (!selectedMonth || !selectedCompanyId || (isKiosk && pin.length !== 6)) return;
 
     try {
       setSigning(true);
@@ -120,6 +124,7 @@ const MonthlySignature: React.FC<MonthlySignatureProps> = ({
         company_id: selectedCompanyId,
         year: selectedMonth.year,
         month: selectedMonth.month,
+        ...(isKiosk ? { pin } : {}),
       });
 
       handleCloseModal();
@@ -194,7 +199,7 @@ const MonthlySignature: React.FC<MonthlySignatureProps> = ({
 
         {!loadingCompanies && companies.length > 0 && (
           <>
-            <div className="mb-6">
+            {!isKiosk && <div className="mb-6">
               <label
                 htmlFor="company"
                 className="block text-sm font-medium text-gray-700 mb-2"
@@ -214,7 +219,7 @@ const MonthlySignature: React.FC<MonthlySignatureProps> = ({
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
 
             {error && (
               <div
@@ -302,7 +307,7 @@ const MonthlySignature: React.FC<MonthlySignatureProps> = ({
                           </span>
                           <button
                             onClick={() => handleOpenModal(month)}
-                            disabled={signing}
+                            disabled={signing || (isKiosk && !isOnline)}
                             className="inline-flex items-center px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                           >
                             <svg
@@ -381,6 +386,10 @@ const MonthlySignature: React.FC<MonthlySignatureProps> = ({
         monthName={selectedMonth ? getMonthName(selectedMonth.month) : ""}
         year={selectedMonth ? selectedMonth.year : new Date().getFullYear()}
         loading={signing}
+        requirePin={isKiosk}
+        isOnline={isOnline}
+        pin={pin}
+        onPinChange={setPin}
       />
     </div>
   );

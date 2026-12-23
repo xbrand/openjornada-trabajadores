@@ -10,6 +10,7 @@ import {
 } from "../utils/dateFormatters";
 import { generateMonthlyReportPDF } from "../utils/pdfGenerator";
 import MonthlyReportDayDetail from "./MonthlyReportDayDetail";
+import { useKiosk } from "../contexts/KioskContext";
 
 interface MonthlyReportProps {
   onBack: () => void;
@@ -23,6 +24,7 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({
   userPassword,
 }) => {
   const { t } = useTranslation();
+  const { isKiosk } = useKiosk();
   const currentDate = new Date();
   const currentYear = currentDate.getFullYear();
   const currentMonth = currentDate.getMonth() + 1;
@@ -245,7 +247,7 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({
         {!loadingCompanies && companies.length > 0 && (
           <>
             {/* Company selector */}
-            <div className="mb-4">
+            {!isKiosk && <div className="mb-4">
               <label
                 htmlFor="report-company"
                 className="block text-sm font-medium text-gray-700 mb-2"
@@ -265,7 +267,7 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
 
             {/* Year and month selectors */}
             <div className="grid grid-cols-2 gap-4 mb-6">
@@ -462,7 +464,7 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({
           </div>
 
           {/* Download PDF button */}
-          <button
+          {!isKiosk && <button
             onClick={() => generateMonthlyReportPDF(report)}
             className="w-full bg-gray-700 hover:bg-gray-800 text-white font-bold py-3 px-6 rounded-lg focus:outline-none focus:shadow-outline transition-colors flex items-center justify-center"
           >
@@ -480,7 +482,7 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({
               />
             </svg>
             {t("monthlyReport.downloadPdf")}
-          </button>
+          </button>}
 
           {/* Daily details table */}
           <div className="bg-white border border-gray-200 rounded-lg shadow-sm">

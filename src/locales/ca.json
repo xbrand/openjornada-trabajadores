@@ -30,6 +30,30 @@
     "forgotPassword": "Heu oblidat la contrasenya?",
     "unexpectedError": "Error inesperat en iniciar sessió"
   },
+  "kiosk": {
+    "title": "Quiosc de registre horari",
+    "greeting": "Hola, {{name}}",
+    "goToKiosk": "Anar al quiosc",
+    "activateTitle": "Activar aquest quiosc",
+    "activationCode": "Codi d'activació",
+    "activationPlaceholder": "Codi de 8 caràcters",
+    "activate": "Activar quiosc",
+    "activationError": "No s'ha pogut activar aquest quiosc.",
+    "deviceRevoked": "Aquest quiosc s'ha revocat. Demaneu un codi d'activació nou a l'administrador.",
+    "deviceUnavailable": "No s'ha pogut verificar aquest quiosc. Torneu-lo a activar.",
+    "enterPin": "Introduïu el vostre PIN de 6 dígits",
+    "pinEntry": "Introducció del PIN",
+    "pinError": "No s'ha pogut verificar el PIN.",
+    "retryCountdown": "Massa intents. Torneu-ho a provar d'aquí a {{seconds}} segons.",
+    "clearPin": "Esborrar el PIN",
+    "deletePinDigit": "Esborrar l'últim dígit",
+    "clear": "Esborrar",
+    "personalLogin": "Iniciar sessió amb correu i contrasenya",
+    "offline": "Sense connexió a internet. No es pot fitxar.",
+    "logout": "Sortir del quiosc",
+    "continue": "Continuar fent servir el quiosc",
+    "signaturePin": "Torneu a introduir el vostre PIN de 6 dígits per signar"
+  },
   "forgotPassword": {
     "title": "Heu oblidat la contrasenya?",
     "subtitle": "Introduïu el vostre correu i us enviarem instruccions per recuperar el vostre compte",
@@ -391,6 +415,14 @@
       "success": "Idioma actualitzat correctament.",
       "error": "Error en guardar l'idioma. Torneu-ho a provar.",
       "sessionNote": "El selector de la capçalera canvia l'idioma només per a aquesta sessió; els canvis que deseu aquí es desen al vostre perfil per a tots els vostres dispositius."
+    },
+    "pin": {
+      "title": "PIN de quiosc",
+      "description": "Regenerar el vostre PIN personal de 6 dígits per als quioscos compartits.",
+      "confirm": "Voleu regenerar el PIN del quiosc? El PIN actual deixarà de funcionar.",
+      "regenerate": "Regenerar el PIN",
+      "generated": "El vostre PIN nou és {{pin}}. Deseu-lo ara; no es tornarà a mostrar.",
+      "error": "No s'ha pogut regenerar el PIN."
     }
   },
   "help": {
@@ -538,6 +570,14 @@
     },
     "settings": {
       "invalid_locale": "L'idioma seleccionat no està suportat."
+    },
+    "kiosk": {
+      "activation_code_invalid": "El codi d'activació no és vàlid o ha caducat.",
+      "device_revoked": "Aquest quiosc s'ha revocat. Demana a un administrador que l'activi de nou.",
+      "pin_invalid": "El PIN no és correcte.",
+      "locked": "S'han produït massa intents fallits. Espera abans de tornar-ho a provar.",
+      "session_expired": "La sessió del quiosc ha caducat. Introdueix el PIN de nou.",
+      "action_not_allowed": "Aquesta acció no està disponible en mode quiosc."
     },
     "worker": {
       "invalid_credentials": "Correu o contrasenya de treballador incorrectes.",

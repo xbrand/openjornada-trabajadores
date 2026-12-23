@@ -5,6 +5,7 @@ import AbsenceBalance from "./AbsenceBalance";
 import CreateAbsenceRequest from "./CreateAbsenceRequest";
 import MyAbsences from "./MyAbsences";
 import TeamCalendar from "./TeamCalendar";
+import { useKiosk } from "../contexts/KioskContext";
 
 interface AbsencesSectionProps {
   onBack: () => void;
@@ -23,6 +24,7 @@ const AbsencesSection: React.FC<AbsencesSectionProps> = ({
   companies,
 }) => {
   const { t } = useTranslation();
+  const { isKiosk } = useKiosk();
   const [subView, setSubView] = useState<SubView>("menu");
   const [selectedCompanyId, setSelectedCompanyId] = useState(
     companies[0]?.id ?? "",
@@ -97,7 +99,7 @@ const AbsencesSection: React.FC<AbsencesSectionProps> = ({
         {t("common.backToMenu")}
       </button>
 
-      {companies.length > 0 && (
+      {!isKiosk && companies.length > 0 && (
         <div>
           <label
             htmlFor="absence-company"
